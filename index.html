@@ -10,7 +10,22 @@
   <main class="studio-shell">
     <div class="canvas-stage" id="canvas-stage">
       <canvas id="game-canvas" width="1280" height="720" aria-label="Calligraphy Catoptric 2D Puzzle Canvas"></canvas>
+
+      <!-- Lightweight accessible controls bar anchored discreetly in corner -->
+      <div class="quick-controls" role="toolbar" aria-label="Game controls">
+        <button id="btn-level-1" class="ctrl-btn" title="Switch to Level 1 (1/2)">Lv.1 Tutorial</button>
+        <button id="btn-level-2" class="ctrl-btn" title="Switch to Level 2 (2/2)">Lv.2 Finale</button>
+        <button id="btn-restart" class="ctrl-btn" title="Instant Restart (R)">Restart [R]</button>
+        <button id="btn-help" class="ctrl-btn" title="Toggle Guide (H)">Guide [H]</button>
+        <button id="btn-mute" class="ctrl-btn" title="Toggle Sound (M)">Sound: On</button>
+      </div>
     </div>
   </main>
+
+  <script defer src="src/audio.js"></script>
+  <script defer src="src/physics.js"></script>
+  <script defer src="src/levels.js"></script>
+  <script defer src="src/renderer.js"></script>
+  <script defer src="src/game.js"></script>
 </body>
 </html>
