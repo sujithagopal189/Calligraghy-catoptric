@@ -861,6 +861,163 @@
       ctx.restore();
     }
 
+    addButtonHitbox(id, x, y, w, h) {
+      this.uiHitboxes.push({ id, x, y, w, h });
+    }
+
+    drawOverlay(ctx, state) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(18, 13, 10, 0.72)';
+      ctx.fillRect(0, 0, this.width, this.height);
+
+      const cw = 620;
+      const ch = state.showHelp ? 410 : 350;
+      const cx = (this.width - cw) / 2;
+      const cy = (this.height - ch) / 2;
+
+      // Parchment modal card
+      ctx.fillStyle = '#f3e7cf';
+      ctx.strokeStyle = '#c59b43';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(cx, cy, cw, ch, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(184, 55, 40, 0.45)';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(cx + 10, cy + 10, cw - 20, ch - 20);
+
+      ctx.textAlign = 'center';
+      const midX = this.width / 2;
+
+      if (state.showHelp) {
+        ctx.fillStyle = '#241a12';
+        ctx.font = 'bold 24px Georgia, serif';
+        ctx.fillText('Atelier Catoptric Field Guide', midX, cy + 52);
+
+        ctx.textAlign = 'left';
+        ctx.font = '14px "Trebuchet MS", sans-serif';
+        ctx.fillStyle = '#33251a';
+        const lines = [
+          '• Objective: Tilt parabolic ink-stroke reflectors inside each rig to concentrate',
+          '  at least 4 of 5 sunbeam rays onto every Solar Receiver crystal core.',
+          '• Thermal Cycle: Ambient temperature cycles between Contraction (shorter',
+          '  focal length) and Expansion (longer focal length). Watch the dashed focal ring!',
+          '• Blotting Ink Spills: Ink spills block sunbeams and accelerate Scroll Saturation.',
+          '  In Level 1, seal both receivers before spills begin cycling!',
+          '• Controls: Click or [1-4]/[Tab] to pick a rig. Drag the red aim knob, scroll',
+          '  mouse wheel, or press [A]/[D] / [←]/[→] to tilt. Hold [Shift] for precision.',
+          '• Instant Restart: Press [R] anytime.'
+        ];
+        lines.forEach((line, idx) => {
+          ctx.fillText(line, cx + 38, cy + 96 + idx * 26);
+        });
+
+        this.drawModalButton(ctx, 'close-help', midX - 90, cy + ch - 66, 180, 42, 'Resume Studio [H]');
+      } else if (state.mode === 'TITLE') {
+        ctx.fillStyle = '#b83728';
+        ctx.font = 'bold 13px "Trebuchet MS", sans-serif';
+        ctx.fillText('G0503 • INK-STROKE CATOPTRIC PUZZLE', midX, cy + 50);
+
+        ctx.fillStyle = '#221810';
+        ctx.font = 'bold 34px Georgia, serif';
+        ctx.fillText('Calligraphy Catoptric', midX, cy + 92);
+
+        ctx.fillStyle = '#423224';
+        ctx.font = '15px Georgia, serif';
+        ctx.fillText('Tilt parabolic reflectors across scroll parchment studios to concentrate', midX, cy + 136);
+        ctx.fillText('sunbeams onto solar receivers as ambient heat cycles between', midX, cy + 160);
+        ctx.fillText('expansion and contraction—before blotting ink spills block the route.', midX, cy + 184);
+
+        this.drawModalButton(ctx, 'start-l1', midX - 190, cy + 236, 175, 46, 'Enter Studio I [Space]');
+        this.drawModalButton(ctx, 'start-l2', midX + 15, cy + 236, 175, 46, 'Skip to Studio II', true);
+      } else if (state.mode === 'LEVEL_CLEAR') {
+        ctx.fillStyle = '#b83728';
+        ctx.font = 'bold 14px "Trebuchet MS", sans-serif';
+        ctx.fillText('STUDIO I SEALED', midX, cy + 56);
+
+        ctx.fillStyle = '#221810';
+        ctx.font = 'bold 30px Georgia, serif';
+        ctx.fillText('Apprentice Scroll Mastered', midX, cy + 100);
+
+        ctx.fillStyle = '#3c2d20';
+        ctx.font = '15px Georgia, serif';
+        ctx.fillText(
+          `Completed in ${state.elapsed.toFixed(1)}s — ready for moving blotting ink spills.`,
+          midX,
+          cy + 150
+        );
+        ctx.fillText(
+          'Studio II introduces dual emitters, three receivers, and active ink spills.',
+          midX,
+          cy + 176
+        );
+
+        this.drawModalButton(ctx, 'next-level', midX - 105, cy + 232, 210, 46, 'Proceed to Studio II [Space]');
+      } else if (state.mode === 'WIN') {
+        ctx.fillStyle = '#b83728';
+        ctx.font = 'bold 14px "Trebuchet MS", sans-serif';
+        ctx.fillText('GRAND ATELIER COMPLETE', midX, cy + 56);
+
+        ctx.fillStyle = '#221810';
+        ctx.font = 'bold 30px Georgia, serif';
+        ctx.fillText('All Solar Seals Ignited!', midX, cy + 100);
+
+        ctx.fillStyle = '#3c2d20';
+        ctx.font = '15px Georgia, serif';
+        ctx.fillText(
+          `Studio II mastered in ${state.elapsed.toFixed(1)}s at ${Math.round(state.inkSaturation * 100)}% ink saturation.`,
+          midX,
+          cy + 152
+        );
+        ctx.fillText('Every scroll in the atelier shines in concentrated golden light.', midX, cy + 180);
+
+        this.drawModalButton(ctx, 'replay-l1', midX - 185, cy + 234, 170, 46, 'Replay Studio I');
+        this.drawModalButton(ctx, 'restart-current', midX + 15, cy + 234, 170, 46, 'Replay Studio II [R]', true);
+      } else if (state.mode === 'LOSE') {
+        ctx.fillStyle = '#9e2316';
+        ctx.font = 'bold 14px "Trebuchet MS", sans-serif';
+        ctx.fillText('SCROLL CORRUPTED', midX, cy + 56);
+
+        ctx.fillStyle = '#221810';
+        ctx.font = 'bold 30px Georgia, serif';
+        ctx.fillText('Blotting Ink Overwhelmed the Studio', midX, cy + 100);
+
+        ctx.fillStyle = '#3c2d20';
+        ctx.font = '15px Georgia, serif';
+        ctx.fillText(
+          'Scroll ink saturation reached 100% before all solar receivers were sealed.',
+          midX,
+          cy + 152
+        );
+        ctx.fillText('Tip: Keep beams clear of active ink spills and watch the thermal focus ring.', midX, cy + 180);
+
+        this.drawModalButton(ctx, 'restart-current', midX - 95, cy + 234, 190, 46, 'Instant Restart [R]');
+      }
+
+      ctx.restore();
+    }
+
+    drawModalButton(ctx, id, x, y, w, h, label, secondary = false) {
+      ctx.save();
+      ctx.fillStyle = secondary ? '#3d2f23' : '#b83728';
+      ctx.strokeStyle = '#c59b43';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, 7);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#fff6e5';
+      ctx.font = 'bold 14px "Trebuchet MS", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, x + w / 2, y + h / 2);
+      ctx.restore();
+
+      this.addButtonHitbox(id, x, y, w, h);
+    }
   }
 
   Catoptric.Renderer = StudioRenderer;
