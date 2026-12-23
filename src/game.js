@@ -160,5 +160,189 @@
       }
     }
 
+    bindEvents() {
+      this.btnLevel1.addEventListener('click', () => {
+        AudioEngine.unlock();
+        this.loadLevel(1, 'PLAYING');
+      });
+      this.btnLevel2.addEventListener('click', () => {
+        AudioEngine.unlock();
+        this.loadLevel(2, 'PLAYING');
+      });
+      this.btnRestart.addEventListener('click', () => this.restartCurrent());
+      this.btnHelp.addEventListener('click', () => {
+        AudioEngine.unlock();
+        this.state.showHelp = !this.state.showHelp;
+        this.updateToolbarUI();
+      });
+      this.btnMute.addEventListener('click', () => {
+        AudioEngine.toggleMute();
+        if (!AudioEngine.muted) AudioEngine.unlock();
+        this.updateToolbarUI();
+      });
+
+      this.canvas.addEventListener('mousedown', (e) => {
+        AudioEngine.unlock();
+        const pt = this.toCanvasCoords(e.clientX, e.clientY);
+
+        // Check modal buttons first if overlay visible
+        if (this.state.mode !== 'PLAYING' || this.state.showHelp) {
+          const hit = this.renderer.uiHitboxes.find(
+            (b) => pt.x >= b.x && pt.x <= b.x + b.w && pt.y >= b.y && pt.y <= b.y + b.h
+          );
+          if (hit) {
+            this.handleModalButton(hit.id);
+          }
+          return;
+        }
+
+        const rigIdx = this.findRigAt(pt.x, pt.y);
+        if (rigIdx !== -1) {
+          if (this.state.selectedRigIndex !== rigIdx) {
+            this.state.selectedRigIndex = rigIdx;
+            AudioEngine.playSelect();
+          }
+          const rig = this.state.rigs[rigIdx];
+          const knobX = rig.x + Math.cos(rig.angle) * (rig.aperture + 12);
+          const knobY = rig.y + Math.sin(rig.angle) * (rig.aperture + 12);
+          const onKnob = Math.hypot(pt.x - knobX, pt.y - knobY) < 18;
+          const distCenter = Math.hypot(pt.x - rig.x, pt.y - rig.y);
+
+          this.dragState = {
+            rigIndex: rigIdx,
+            directKnob: onKnob,
+            linearFallback: !onKnob && distCenter < 14,
+            startX: pt.x,
+            startPointerAngle: Math.atan2(pt.y - rig.y, pt.x - rig.x),
+            startRigAngle: rig.angle
+          };
+        }
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        const pt = this.toCanvasCoords(e.clientX, e.clientY);
+        if (this.dragState && this.state.mode === 'PLAYING' && !this.state.showHelp) {
+          const rig = this.state.rigs[this.dragState.rigIndex];
+          if (this.dragState.directKnob) {
+            const targetAng = Math.atan2(pt.y - rig.y, pt.x - rig.x);
+            const diff = wrapAngleDelta(targetAng - rig.angle);
+            this.setRigAngle(rig, rig.angle + diff);
+          } else if (this.dragState.linearFallback) {
+            const dx = pt.x - this.dragState.startX;
+            this.setRigAngle(rig, this.dragState.startRigAngle + dx * 0.01);
+          } else {
+            const curAng = Math.atan2(pt.y - rig.y, pt.x - rig.x);
+            const delta = wrapAngleDelta(curAng - this.dragState.startPointerAngle);
+            this.setRigAngle(rig, this.dragState.startRigAngle + delta);
+          }
+          return;
+        }
+
+        if (this.state.mode === 'PLAYING' && !this.state.showHelp) {
+          this.state.hoveredRigIndex = this.findRigAt(pt.x, pt.y);
+          this.canvas.style.cursor = this.state.hoveredRigIndex !== -1 ? 'grab' : 'crosshair';
+        } else {
+          const hit = this.renderer.uiHitboxes.some(
+            (b) => pt.x >= b.x && pt.x <= b.x + b.w && pt.y >= b.y && pt.y <= b.y + b.h
+          );
+          this.canvas.style.cursor = hit ? 'pointer' : 'default';
+        }
+      });
+
+      window.addEventListener('mouseup', () => {
+        if (this.dragState) {
+          this.dragState = null;
+          this.canvas.style.cursor = this.state.hoveredRigIndex !== -1 ? 'grab' : 'crosshair';
+        }
+      });
+
+      this.canvas.addEventListener(
+        'wheel',
+        (e) => {
+          if (this.state.mode !== 'PLAYING' || this.state.showHelp) return;
+          e.preventDefault();
+          AudioEngine.unlock();
+          const pt = this.toCanvasCoords(e.clientX, e.clientY);
+          const hovered = this.findRigAt(pt.x, pt.y);
+          const idx = hovered !== -1 ? hovered : this.state.selectedRigIndex;
+          if (idx >= 0 && idx < this.state.rigs.length) {
+            this.state.selectedRigIndex = idx;
+            const rig = this.state.rigs[idx];
+            const step = e.shiftKey ? 0.012 : 0.04;
+            this.setRigAngle(rig, rig.angle + (e.deltaY > 0 ? step : -step));
+          }
+        },
+        { passive: false }
+      );
+
+      window.addEventListener('keydown', (e) => {
+        const key = e.key.toLowerCase();
+        this.keys.add(key);
+
+        if (key === 'r') {
+          e.preventDefault();
+          this.restartCurrent();
+          return;
+        }
+        if (key === 'h') {
+          e.preventDefault();
+          AudioEngine.unlock();
+          this.state.showHelp = !this.state.showHelp;
+          this.updateToolbarUI();
+          return;
+        }
+        if (key === 'm') {
+          e.preventDefault();
+          AudioEngine.toggleMute();
+          this.updateToolbarUI();
+          return;
+        }
+
+        if (key === ' ' || key === 'enter') {
+          if (this.state.showHelp) {
+            this.state.showHelp = false;
+            this.updateToolbarUI();
+            return;
+          }
+          if (this.state.mode === 'TITLE') {
+            e.preventDefault();
+            AudioEngine.unlock();
+            this.loadLevel(1, 'PLAYING');
+            return;
+          }
+          if (this.state.mode === 'LEVEL_CLEAR') {
+            e.preventDefault();
+            AudioEngine.unlock();
+            this.loadLevel(2, 'PLAYING');
+            return;
+          }
+          if (this.state.mode === 'LOSE') {
+            e.preventDefault();
+            this.restartCurrent();
+            return;
+          }
+        }
+
+        if (this.state.mode !== 'PLAYING' || this.state.showHelp) return;
+
+        if (key === 'tab') {
+          e.preventDefault();
+          this.state.selectedRigIndex =
+            (this.state.selectedRigIndex + 1) % this.state.rigs.length;
+          AudioEngine.playSelect();
+        } else if (key >= '1' && key <= '4') {
+          const idx = Number(key) - 1;
+          if (idx < this.state.rigs.length) {
+            this.state.selectedRigIndex = idx;
+            AudioEngine.playSelect();
+          }
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        this.keys.delete(e.key.toLowerCase());
+      });
+    }
+
   }
 })(window);
