@@ -708,6 +708,159 @@
       }
     }
 
+    drawHUD(ctx, state) {
+      const { level, thermalT, receivers, containmentRemaining, inkSaturation } = state;
+
+      // 1. Left HUD: Title & Receiver Seals
+      ctx.save();
+      ctx.fillStyle = '#f4e6c8';
+      ctx.font = 'bold 17px Georgia, serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(level.title, 76, 30);
+
+      ctx.fillStyle = '#cbb997';
+      ctx.font = '12px "Trebuchet MS", sans-serif';
+      ctx.fillText(level.subtitle, 76, 50);
+
+      // Receiver seal badges
+      let bx = 76;
+      for (let i = 0; i < receivers.length; i++) {
+        const rec = receivers[i];
+        const w = 112;
+        ctx.fillStyle = rec.locked ? 'rgba(184, 55, 40, 0.88)' : 'rgba(20, 15, 11, 0.55)';
+        ctx.strokeStyle = rec.locked ? '#f3cc65' : 'rgba(197, 155, 67, 0.45)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.roundRect(bx, 58, w, 21, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = rec.locked ? '#fff5df' : '#e5d4b1';
+        ctx.font = 'bold 11px "Trebuchet MS", sans-serif';
+        ctx.fillText(
+          rec.locked ? `★ ${rec.name}` : `${rec.name}: ${Math.round(rec.charge * 100)}%`,
+          bx + 8,
+          72
+        );
+        bx += w + 8;
+      }
+
+      // 2. Center HUD: Ambient Thermal Expansion / Contraction Gauge
+      const gx = 560;
+      const gw = 260;
+      ctx.fillStyle = '#e7d5b0';
+      ctx.font = 'bold 11px "Trebuchet MS", sans-serif';
+      ctx.textAlign = 'center';
+      const phaseName =
+        thermalT > 0.22
+          ? 'EXPANSION (+Focus)'
+          : thermalT < -0.22
+          ? 'CONTRACTION (-Focus)'
+          : 'EQUILIBRIUM';
+      const phaseColor =
+        thermalT > 0.22 ? '#f7b255' : thermalT < -0.22 ? '#79c6e6' : '#f4e6c8';
+      ctx.fillStyle = phaseColor;
+      ctx.fillText(`AMBIENT THERMAL CYCLE: ${phaseName}`, gx + gw / 2, 24);
+
+      // Gauge track
+      const trackGrad = ctx.createLinearGradient(gx, 0, gx + gw, 0);
+      trackGrad.addColorStop(0, '#3782a6');
+      trackGrad.addColorStop(0.5, '#594b3a');
+      trackGrad.addColorStop(1, '#d97a28');
+      ctx.fillStyle = trackGrad;
+      ctx.beginPath();
+      ctx.roundRect(gx, 34, gw, 14, 7);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(244, 230, 200, 0.5)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      // Center tick & moving needle
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+      ctx.beginPath();
+      ctx.moveTo(gx + gw / 2, 32);
+      ctx.lineTo(gx + gw / 2, 50);
+      ctx.stroke();
+
+      const needleX = gx + gw * (0.5 + 0.46 * thermalT);
+      ctx.fillStyle = '#fff9e6';
+      ctx.strokeStyle = '#1e1610';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(needleX, 41, 7.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#bfae8c';
+      ctx.font = '10px "Trebuchet MS", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('Contract (Short f)', gx, 64);
+      ctx.textAlign = 'right';
+      ctx.fillText('Expand (Long f)', gx + gw, 64);
+
+      // 3. Right HUD: Ink Containment / Scroll Saturation Meter
+      const rx = 890;
+      const rw = 308;
+      ctx.textAlign = 'left';
+      if (containmentRemaining > 0) {
+        const ratio = Math.max(0, containmentRemaining / level.containmentDuration);
+        ctx.fillStyle = containmentRemaining < 12 ? '#ff9d7a' : '#e7d5b0';
+        ctx.font = 'bold 12px "Trebuchet MS", sans-serif';
+        ctx.fillText(
+          `INK SPILL ONSET IN: ${Math.ceil(containmentRemaining)}s`,
+          rx,
+          26
+        );
+        ctx.fillStyle = 'rgba(18, 13, 10, 0.65)';
+        ctx.beginPath();
+        ctx.roundRect(rx, 35, rw, 15, 5);
+        ctx.fill();
+        ctx.fillStyle = containmentRemaining < 12 ? '#d94c38' : '#7ea862';
+        ctx.beginPath();
+        ctx.roundRect(rx + 2, 37, Math.max(4, (rw - 4) * ratio), 11, 4);
+        ctx.fill();
+        ctx.fillStyle = '#cbb997';
+        ctx.font = '11px "Trebuchet MS", sans-serif';
+        ctx.fillText('Seal all receivers before ink spills begin cycling.', rx, 66);
+      } else {
+        const satPct = Math.min(100, Math.round(inkSaturation * 100));
+        ctx.fillStyle = satPct > 70 ? '#ff8b78' : '#e7d5b0';
+        ctx.font = 'bold 12px "Trebuchet MS", sans-serif';
+        ctx.fillText(`SCROLL INK SATURATION: ${satPct}%`, rx, 26);
+
+        ctx.fillStyle = 'rgba(18, 13, 10, 0.72)';
+        ctx.beginPath();
+        ctx.roundRect(rx, 35, rw, 15, 5);
+        ctx.fill();
+        ctx.fillStyle = satPct > 75 ? '#d93d2b' : satPct > 45 ? '#c77a32' : '#586e7d';
+        ctx.beginPath();
+        ctx.roundRect(rx + 2, 37, Math.max(4, (rw - 4) * Math.min(1, inkSaturation)), 11, 4);
+        ctx.fill();
+
+        ctx.fillStyle = state.activeBeamBlocked ? '#ff9c78' : '#cbb997';
+        ctx.font = '11px "Trebuchet MS", sans-serif';
+        ctx.fillText(
+          state.activeBeamBlocked
+            ? 'WARNING: Blotting ink spill blocking beam! (+Bleed)'
+            : 'Route beams past moving spills before 100% saturation.',
+          rx,
+          66
+        );
+      }
+
+      // 4. Bottom control hints
+      ctx.fillStyle = '#cbb997';
+      ctx.font = '12px "Trebuchet MS", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(
+        'Select Rig: Click or [1-4]/[Tab]   •   Tilt Reflector: Drag / Wheel / [A][D] or [←][→]   •   Fine Tune: Hold [Shift]   •   Restart: [R]',
+        76,
+        703
+      );
+
+      ctx.restore();
+    }
+
   }
 
   Catoptric.Renderer = StudioRenderer;
