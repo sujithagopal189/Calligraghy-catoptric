@@ -622,6 +622,92 @@
       }
     }
 
+    drawInkSpills(ctx, spills, time) {
+      for (let i = 0; i < spills.length; i++) {
+        const s = spills[i];
+        if (!s.active) continue;
+
+        ctx.save();
+        ctx.translate(s.x, s.y);
+
+        // Organic wobbling sumi-ink puddle contour
+        const lobes = 20;
+        const pts = [];
+        for (let k = 0; k < lobes; k++) {
+          const ang = (k / lobes) * Math.PI * 2;
+          const wob =
+            1 +
+            0.09 * Math.sin(ang * 3 + s.wobblePhase) +
+            0.06 * Math.cos(ang * 5 - s.wobblePhase * 1.3);
+          const r = s.radius * wob;
+          pts.push({ x: Math.cos(ang) * r, y: Math.sin(ang) * r });
+        }
+
+        // Soft ink-bleed halo into parchment
+        ctx.fillStyle = 'rgba(20, 18, 24, 0.22)';
+        ctx.beginPath();
+        for (let k = 0; k < lobes; k++) {
+          const p = pts[k];
+          const nx = pts[(k + 1) % lobes];
+          const mx = (p.x + nx.x) * 0.54;
+          const my = (p.y + nx.y) * 0.54;
+          if (k === 0) ctx.moveTo(mx, my);
+          else ctx.quadraticCurveTo(p.x * 1.12, p.y * 1.12, mx, my);
+        }
+        ctx.closePath();
+        ctx.fill();
+
+        // Main glossy sumi-ink body
+        const g = ctx.createRadialGradient(-s.radius * 0.28, -s.radius * 0.28, 3, 0, 0, s.radius * 1.1);
+        g.addColorStop(0, '#2a2833');
+        g.addColorStop(0.5, '#121016');
+        g.addColorStop(1, '#08070a');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        for (let k = 0; k < lobes; k++) {
+          const p = pts[k];
+          const nx = pts[(k + 1) % lobes];
+          const mx = (p.x + nx.x) * 0.5;
+          const my = (p.y + nx.y) * 0.5;
+          if (k === 0) ctx.moveTo(mx, my);
+          else ctx.quadraticCurveTo(p.x, p.y, mx, my);
+        }
+        ctx.closePath();
+        ctx.fill();
+
+        // Wet specular gleam
+        ctx.fillStyle = 'rgba(210, 220, 235, 0.22)';
+        ctx.beginPath();
+        ctx.ellipse(-s.radius * 0.3, -s.radius * 0.32, s.radius * 0.25, s.radius * 0.13, -0.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Motion direction subtle ripple
+        if (Math.hypot(s.vx, s.vy) > 4) {
+          ctx.strokeStyle = 'rgba(40, 35, 42, 0.28)';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.arc(0, 0, s.radius + 4 + Math.sin(time * 5 + i) * 2, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      }
+    }
+
+    drawParticles(ctx, particles) {
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        const alpha = Math.max(0, p.life / p.maxLife);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size * (0.4 + 0.6 * alpha), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
   }
 
   Catoptric.Renderer = StudioRenderer;
