@@ -121,5 +121,44 @@
       return bestIdx;
     }
 
+    setRigAngle(rig, newAngle) {
+      const clamped = clamp(newAngle, rig.minAngle, rig.maxAngle);
+      if (Math.abs(clamped - rig.angle) > 0.004) {
+        AudioEngine.playTiltTick((clamped - rig.minAngle) / Math.max(0.1, rig.maxAngle - rig.minAngle));
+      }
+      rig.angle = clamped;
+    }
+
+    spawnParticles(x, y, color, count, speed = 70, life = 0.5) {
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = speed * (0.35 + Math.random() * 0.85);
+        this.state.particles.push({
+          x,
+          y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          size: 2.2 + Math.random() * 2.8,
+          color,
+          life,
+          maxLife: life
+        });
+      }
+    }
+
+    handleModalButton(id) {
+      AudioEngine.unlock();
+      if (id === 'close-help') {
+        this.state.showHelp = false;
+        this.updateToolbarUI();
+      } else if (id === 'start-l1' || id === 'replay-l1') {
+        this.loadLevel(1, 'PLAYING');
+      } else if (id === 'start-l2' || id === 'next-level') {
+        this.loadLevel(2, 'PLAYING');
+      } else if (id === 'restart-current') {
+        this.restartCurrent();
+      }
+    }
+
   }
 })(window);
