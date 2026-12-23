@@ -426,6 +426,65 @@
       }
     }
 
+    drawSunbeams(ctx, traceResult) {
+      const { segments, inkImpacts, mirrorImpacts } = traceResult;
+      ctx.save();
+      ctx.lineCap = 'round';
+
+      // Soft outer amber aura
+      ctx.strokeStyle = 'rgba(255, 190, 56, 0.22)';
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      for (let i = 0; i < segments.length; i++) {
+        const s = segments[i];
+        ctx.moveTo(s.x1, s.y1);
+        ctx.lineTo(s.x2, s.y2);
+      }
+      ctx.stroke();
+
+      // Mid golden ray
+      ctx.strokeStyle = 'rgba(255, 224, 110, 0.65)';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      for (let i = 0; i < segments.length; i++) {
+        const s = segments[i];
+        ctx.moveTo(s.x1, s.y1);
+        ctx.lineTo(s.x2, s.y2);
+      }
+      ctx.stroke();
+
+      // Crisp white-gold inner core
+      ctx.strokeStyle = 'rgba(255, 250, 225, 0.92)';
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      for (let i = 0; i < segments.length; i++) {
+        const s = segments[i];
+        ctx.moveTo(s.x1, s.y1);
+        ctx.lineTo(s.x2, s.y2);
+      }
+      ctx.stroke();
+
+      // Mirror hit glints
+      for (let i = 0; i < mirrorImpacts.length; i++) {
+        const m = mirrorImpacts[i];
+        ctx.fillStyle = 'rgba(255, 245, 200, 0.8)';
+        ctx.beginPath();
+        ctx.arc(m.x, m.y, 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Ink-blocked sizzle glints
+      for (let i = 0; i < inkImpacts.length; i++) {
+        const imp = inkImpacts[i];
+        ctx.fillStyle = 'rgba(255, 130, 50, 0.75)';
+        ctx.beginPath();
+        ctx.arc(imp.x, imp.y, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+
   }
 
   Catoptric.Renderer = StudioRenderer;
