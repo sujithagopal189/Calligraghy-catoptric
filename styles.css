@@ -53,3 +53,46 @@ body {
   display: block;
   width: 100%;
   height: 100%;
+  cursor: crosshair;
+}
+
+.quick-controls {
+  position: absolute;
+  bottom: 8px;
+  right: 68px;
+  display: flex;
+  gap: 6px;
+  z-index: 10;
+}
+
+.ctrl-btn {
+  appearance: none;
+  border: 1px solid rgba(197, 155, 67, 0.5);
+  background: rgba(31, 24, 19, 0.86);
+  color: #f3e6cc;
+  font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  padding: 4px 9px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+  backdrop-filter: blur(4px);
+}
+
+.ctrl-btn:hover {
+  background: rgba(66, 49, 34, 0.95);
+  border-color: var(--brass-bright);
+  color: #fff6e0;
+}
+
+.ctrl-btn:active {
+  transform: translateY(1px);
+}
+
+.ctrl-btn.active {
+  background: rgba(184, 55, 40, 0.9);
+  border-color: #ef9c88;
+  color: #fff8ee;
+}
