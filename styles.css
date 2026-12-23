@@ -1,0 +1,55 @@
+:root {
+  --bg-desk: #1e1712;
+  --bg-desk-edge: #120d0a;
+  --ink-dark: #1d1916;
+  --parchment-light: #f4ebd8;
+  --parchment-mid: #e4d3b3;
+  --brass: #c59b43;
+  --brass-bright: #e8c775;
+  --vermilion: #b83728;
+}
+
+* {
+  box-sizing: border-box;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 45%, #2c2119 0%, var(--bg-desk) 55%, var(--bg-desk-edge) 100%);
+  font-family: "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  color: var(--parchment-light);
+}
+
+.studio-shell {
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+}
+
+.canvas-stage {
+  position: relative;
+  width: min(100%, calc((100vh - 20px) * (1280 / 720)));
+  aspect-ratio: 1280 / 720;
+  border-radius: 10px;
+  box-shadow:
+    0 22px 60px rgba(0, 0, 0, 0.72),
+    0 0 0 1px rgba(197, 155, 67, 0.35),
+    inset 0 0 24px rgba(0, 0, 0, 0.35);
+  background: #2b2017;
+  overflow: hidden;
+}
+
+#game-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
