@@ -163,8 +163,139 @@
       this.uiHitboxes = [];
 
       const ctx = this.ctx;
-      this.uiHitboxes = [];
+      ctx.save();
+      ctx.drawImage(this.parchmentCache, 0, 0);
+
+      // Ambient thermal phase atmosphere tint over playfield
+      this.drawThermalAtmosphere(ctx, state);
+
+      // Static ink-stone obstacles
+      this.drawObstacles(ctx, state.obstacles);
+
+      // Dormant spill warnings (Level 1 before containment breaks)
+      this.drawDormantSpillHints(ctx, state);
+
+      // Sunbeam Emitters
+      this.drawEmitters(ctx, state.emitters, state.time);
+
+      // Solar Receivers
+      this.drawReceivers(ctx, state.receivers, state.time);
+
+      // Traced Sunbeams
+      if (state.traceResult) {
+        this.drawSunbeams(ctx, state.traceResult);
+      }
+
+      // Ink-Stroke Catoptric Rigs (drawn over beam contact points cleanly)
+      this.drawRigs(ctx, state);
+
+      // Moving Blotting Ink Spills
+      this.drawInkSpills(ctx, state.inkSpills, state.time);
+
+      // Particles (sparks, sizzle, seal bursts)
+      this.drawParticles(ctx, state.particles);
+
+      // HUD Header & Footer
+      this.drawHUD(ctx, state);
+
+      // Modal overlays (Title, Help, Level Clear, Win, Lose)
+      if (state.mode !== 'PLAYING' || state.showHelp) {
+        this.drawOverlay(ctx, state);
+      }
+
+      ctx.restore();
     }
+
+    drawThermalAtmosphere(ctx, state) {
+      const T = state.thermalT;
+      if (Math.abs(T) < 0.03) return;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(68, 94, 1144, 574);
+      ctx.clip();
+
+      if (T > 0) {
+        // Expansion: warm amber glow
+        ctx.fillStyle = `rgba(235, 138, 36, ${(T * 0.085).toFixed(3)})`;
+      } else {
+        // Contraction: cool slate-cyan draft
+        ctx.fillStyle = `rgba(42, 116, 152, ${(Math.abs(T) * 0.095).toFixed(3)})`;
+      }
+      ctx.fillRect(68, 94, 1144, 574);
+      ctx.restore();
+    }
+
+    drawObstacles(ctx, obstacles) {
+      for (let i = 0; i < obstacles.length; i++) {
+        const obs = obstacles[i];
+        ctx.save();
+        if (obs.shape === 'circle') {
+          const g = ctx.createRadialGradient(
+            obs.x - 6,
+            obs.y - 6,
+            4,
+            obs.x,
+            obs.y,
+            obs.radius
+          );
+          g.addColorStop(0, '#443e3a');
+          g.addColorStop(0.6, '#231f1c');
+          g.addColorStop(1, '#120f0d');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(obs.x, obs.y, obs.radius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(197, 155, 67, 0.45)';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          // Inner ink pool sheen
+          ctx.fillStyle = '#0e0c0f';
+          ctx.beginPath();
+          ctx.arc(obs.x, obs.y, obs.radius * 0.58, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          // Carved inkstone bar
+          ctx.fillStyle = 'rgba(20, 16, 12, 0.25)';
+          ctx.fillRect(obs.x + 4, obs.y + 4, obs.w, obs.h);
+
+          const g = ctx.createLinearGradient(obs.x, obs.y, obs.x + obs.w, obs.y);
+          g.addColorStop(0, '#3a342f');
+          g.addColorStop(0.5, '#25211e');
+          g.addColorStop(1, '#14110f');
+          ctx.fillStyle = g;
+          ctx.fillRect(obs.x, obs.y, obs.w, obs.h);
+
+          ctx.strokeStyle = '#6f5c3e';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(obs.x + 0.5, obs.y + 0.5, obs.w - 1, obs.h - 1);
+        }
+        ctx.restore();
+      }
+    }
+
+    drawDormantSpillHints(ctx, state) {
+      if (state.containmentRemaining <= 0) return;
+      for (let i = 0; i < state.inkSpills.length; i++) {
+        const s = state.inkSpills[i];
+        if (s.active) continue;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(30, 24, 22, 0.35)';
+        ctx.setLineDash([4, 4]);
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = 'rgba(30, 24, 22, 0.55)';
+        ctx.font = '600 10px "Trebuchet MS", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('INK VENT', s.x, s.y + 3);
+        ctx.restore();
+      }
+    }
+
   }
 
   Catoptric.Renderer = StudioRenderer;
