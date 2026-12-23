@@ -302,10 +302,147 @@
    * Update moving blotting ink spill sprites and check sprite collisions
    * against studio bounds, obstacles, and rig housings.
    */
+  function updateInkSpills(state, dt) {
+    const { inkSpills, bounds, obstacles, rigs } = state;
+
+    // Reset blotted state on rigs before sprite overlap check
+    for (let i = 0; i < rigs.length; i++) {
+      rigs[i].blotted = false;
+    }
+
+    for (let i = 0; i < inkSpills.length; i++) {
+      const s = inkSpills[i];
+      if (!s.active) continue;
+
+      s.wobblePhase = (s.wobblePhase || 0) + dt * (s.wobbleSpeed || 2.8);
+      s.age = (s.age || 0) + dt;
+
+      // Movement modes: 'patrol' (oscillates along vector), 'orbit' (elliptical), 'bounce' (free-body collision)
+      if (s.mode === 'patrol') {
+        s.phase = (s.phase || 0) + dt * s.speed;
+        const t = 0.5 - 0.5 * Math.cos(s.phase);
+        const prevX = s.x;
+        const prevY = s.y;
+        s.x = s.ax + (s.bx - s.ax) * t;
+        s.y = s.ay + (s.by - s.ay) * t;
+        s.vx = (s.x - prevX) / Math.max(dt, 1e-4);
+        s.vy = (s.y - prevY) / Math.max(dt, 1e-4);
+      } else if (s.mode === 'orbit') {
+        s.phase = (s.phase || 0) + dt * s.speed;
+        const prevX = s.x;
+        const prevY = s.y;
+        s.x = s.cx + Math.cos(s.phase) * s.rx;
+        s.y = s.cy + Math.sin(s.phase) * s.ry;
+        s.vx = (s.x - prevX) / Math.max(dt, 1e-4);
+        s.vy = (s.y - prevY) / Math.max(dt, 1e-4);
+      } else {
+        // Free-moving bouncing ink spill with sprite-bounds and obstacle collisions
+        s.x += s.vx * dt;
+        s.y += s.vy * dt;
+
+        if (s.x - s.radius < bounds.left + 8) {
+          s.x = bounds.left + 8 + s.radius;
+          s.vx = Math.abs(s.vx);
+        } else if (s.x + s.radius > bounds.right - 8) {
+          s.x = bounds.right - 8 - s.radius;
+          s.vx = -Math.abs(s.vx);
+        }
+
+        if (s.y - s.radius < bounds.top + 8) {
+          s.y = bounds.top + 8 + s.radius;
+          s.vy = Math.abs(s.vy);
+        } else if (s.y + s.radius > bounds.bottom - 8) {
+          s.y = bounds.bottom - 8 - s.radius;
+          s.vy = -Math.abs(s.vy);
+        }
+
+        // Collide with static ink-stone rects/circles
+        for (let j = 0; j < obstacles.length; j++) {
+          const obs = obstacles[j];
+          if (obs.shape === 'circle') {
+            const dx = s.x - obs.x;
+            const dy = s.y - obs.y;
+            const dist = Math.hypot(dx, dy);
+            const minD = s.radius + obs.radius;
+            if (dist < minD && dist > EPS) {
+              const nx = dx / dist;
+              const ny = dy / dist;
+              s.x = obs.x + nx * minD;
+              s.y = obs.y + ny * minD;
+              const dot = s.vx * nx + s.vy * ny;
+              if (dot < 0) {
+                s.vx -= 2 * dot * nx;
+                s.vy -= 2 * dot * ny;
+              }
+            }
+          } else {
+            const closestX = Math.max(obs.x, Math.min(s.x, obs.x + obs.w));
+            const closestY = Math.max(obs.y, Math.min(s.y, obs.y + obs.h));
+            const dx = s.x - closestX;
+            const dy = s.y - closestY;
+            const dist = Math.hypot(dx, dy);
+            if (dist < s.radius && dist > EPS) {
+              const nx = dx / dist;
+              const ny = dy / dist;
+              s.x = closestX + nx * s.radius;
+              s.y = closestY + ny * s.radius;
+              const dot = s.vx * nx + s.vy * ny;
+              if (dot < 0) {
+                s.vx -= 2 * dot * nx;
+                s.vy -= 2 * dot * ny;
+              }
+            }
+          }
+        }
+      }
+
+      // Check sprite collision against rigs (blotting a rig if spill directly overlaps center)
+      for (let r = 0; r < rigs.length; r++) {
+        const rig = rigs[r];
+        const dist = Math.hypot(s.x - rig.x, s.y - rig.y);
+        if (dist < s.radius + 18) {
+          rig.blotted = true;
+        }
+      }
+    }
+
+    // Spill-vs-spill elastic separation for free-bouncing spills
+    for (let i = 0; i < inkSpills.length; i++) {
+      const a = inkSpills[i];
+      if (!a.active || a.mode !== 'bounce') continue;
+      for (let j = i + 1; j < inkSpills.length; j++) {
+        const b = inkSpills[j];
+        if (!b.active || b.mode !== 'bounce') continue;
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const dist = Math.hypot(dx, dy);
+        const minD = a.radius + b.radius;
+        if (dist < minD && dist > EPS) {
+          const nx = dx / dist;
+          const ny = dy / dist;
+          const overlap = (minD - dist) * 0.5;
+          a.x -= nx * overlap;
+          a.y -= ny * overlap;
+          b.x += nx * overlap;
+          b.y += ny * overlap;
+          const dvx = a.vx - b.vx;
+          const dvy = a.vy - b.vy;
+          const rel = dvx * nx + dvy * ny;
+          if (rel > 0) {
+            a.vx -= rel * nx;
+            a.vy -= rel * ny;
+            b.vx += rel * nx;
+            b.vy += rel * ny;
+          }
+        }
+      }
+    }
+  }
 
   Catoptric.Physics = {
     getEffectiveFocalLength,
     getRigFocalPoint,
-    traceSunbeams
+    traceSunbeams,
+    updateInkSpills
   };
 })(window);
