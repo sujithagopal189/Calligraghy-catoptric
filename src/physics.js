@@ -164,9 +164,148 @@
    * Trace all emitter sunbeams across the studio, returning beam segments,
    * hit sparks, ink-block collisions, and receiver ray hit counts.
    */
+  function traceSunbeams(state) {
+    const { emitters, rigs, receivers, obstacles, inkSpills, bounds, thermalT } = state;
+
+    // Reset per-frame hit counters
+    for (let i = 0; i < receivers.length; i++) {
+      receivers[i].hitsThisFrame = 0;
+      receivers[i].bouncedHits = 0;
+    }
+    for (let i = 0; i < rigs.length; i++) {
+      rigs[i].hitsThisFrame = 0;
+    }
+
+    const segments = [];
+    const inkImpacts = [];
+    const mirrorImpacts = [];
+
+    for (let eIdx = 0; eIdx < emitters.length; eIdx++) {
+      const em = emitters[eIdx];
+      const rayCount = em.rayCount || 5;
+      const halfSpan = em.halfSpan || 22;
+      const dirX = Math.cos(em.angle);
+      const dirY = Math.sin(em.angle);
+      const perpX = -dirY;
+      const perpY = dirX;
+
+      for (let rIdx = 0; rIdx < rayCount; rIdx++) {
+        const frac = rayCount === 1 ? 0 : (rIdx / (rayCount - 1)) * 2 - 1;
+        const offset = frac * halfSpan;
+        let ox = em.x + perpX * offset;
+        let oy = em.y + perpY * offset;
+        let dx = dirX;
+        let dy = dirY;
+        let bounces = 0;
+
+        for (let step = 0; step < MAX_BOUNCES; step++) {
+          let bestT = intersectBounds(ox, oy, dx, dy, bounds);
+          let hitType = 'bounds';
+          let hitObj = null;
+          let hitInfo = null;
+
+          // 1. Static ink-stone obstacles
+          for (let i = 0; i < obstacles.length; i++) {
+            const obs = obstacles[i];
+            const t = obs.shape === 'circle'
+              ? intersectCircle(ox, oy, dx, dy, obs.x, obs.y, obs.radius)
+              : intersectRect(ox, oy, dx, dy, obs);
+            if (t !== null && t < bestT) {
+              bestT = t;
+              hitType = 'obstacle';
+              hitObj = obs;
+            }
+          }
+
+          // 2. Moving blotting ink spills (sprite collision!)
+          for (let i = 0; i < inkSpills.length; i++) {
+            const spill = inkSpills[i];
+            if (!spill.active) continue;
+            const t = intersectCircle(ox, oy, dx, dy, spill.x, spill.y, spill.radius * 0.92);
+            if (t !== null && t < bestT) {
+              bestT = t;
+              hitType = 'ink';
+              hitObj = spill;
+            }
+          }
+
+          // 3. Solar receivers
+          for (let i = 0; i < receivers.length; i++) {
+            const rec = receivers[i];
+            const t = intersectCircle(ox, oy, dx, dy, rec.x, rec.y, rec.coreRadius);
+            if (t !== null && t < bestT) {
+              bestT = t;
+              hitType = 'receiver';
+              hitObj = rec;
+            }
+          }
+
+          // 4. Catoptric parabolic rigs
+          for (let i = 0; i < rigs.length; i++) {
+            const rig = rigs[i];
+            const info = intersectParabola(ox, oy, dx, dy, rig, thermalT);
+            if (info && info.t < bestT) {
+              bestT = info.t;
+              hitType = 'rig';
+              hitObj = rig;
+              hitInfo = info;
+            }
+          }
+
+          const ex = ox + dx * bestT;
+          const ey = oy + dy * bestT;
+
+          segments.push({
+            x1: ox,
+            y1: oy,
+            x2: ex,
+            y2: ey,
+            bounces,
+            rayIndex: rIdx,
+            rayCount
+          });
+
+          if (hitType === 'receiver' && hitObj) {
+            hitObj.hitsThisFrame += 1;
+            if (bounces > 0) hitObj.bouncedHits += 1;
+            break;
+          } else if (hitType === 'ink' && hitObj) {
+            inkImpacts.push({ x: ex, y: ey, spill: hitObj });
+            break;
+          } else if (hitType === 'rig' && hitObj && hitInfo) {
+            hitObj.hitsThisFrame += 1;
+            mirrorImpacts.push({ x: ex, y: ey, rig: hitObj });
+            if (!hitInfo.isFront) {
+              // Hit non-reflective housing back
+              break;
+            }
+            const dot = dx * hitInfo.nx + dy * hitInfo.ny;
+            const rdx = dx - 2 * dot * hitInfo.nx;
+            const rdy = dy - 2 * dot * hitInfo.ny;
+            const rlen = Math.hypot(rdx, rdy) || 1;
+            ox = ex + hitInfo.nx * 0.5;
+            oy = ey + hitInfo.ny * 0.5;
+            dx = rdx / rlen;
+            dy = rdy / rlen;
+            bounces += 1;
+          } else {
+            break;
+          }
+        }
+      }
+    }
+
+    return { segments, inkImpacts, mirrorImpacts };
+  }
+
+  /**
+   * Update moving blotting ink spill sprites and check sprite collisions
+   * against studio bounds, obstacles, and rig housings.
+   */
 
   Catoptric.Physics = {
     getEffectiveFocalLength,
-    getRigFocalPoint
+    getRigFocalPoint,
+    traceSunbeams
   };
 })(window);
