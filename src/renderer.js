@@ -296,6 +296,136 @@
       }
     }
 
+    drawEmitters(ctx, emitters, time) {
+      for (let i = 0; i < emitters.length; i++) {
+        const em = emitters[i];
+        ctx.save();
+        ctx.translate(em.x, em.y);
+        ctx.rotate(em.angle);
+
+        // Outer sun aperture aura
+        const pulse = 0.85 + 0.15 * Math.sin(time * 3.5);
+        const aura = ctx.createRadialGradient(0, 0, 4, 0, 0, 34);
+        aura.addColorStop(0, `rgba(255, 224, 120, ${0.75 * pulse})`);
+        aura.addColorStop(1, 'rgba(255, 190, 60, 0)');
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(0, 0, 34, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Brass solar lantern housing
+        ctx.fillStyle = '#2d2118';
+        ctx.strokeStyle = '#d6ad52';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(-18, -26, 26, 52, 6);
+        ctx.fill();
+        ctx.stroke();
+
+        // Glowing slit
+        ctx.fillStyle = '#fff5cf';
+        ctx.fillRect(2, -21, 6, 42);
+
+        ctx.restore();
+      }
+    }
+
+    drawReceivers(ctx, receivers, time) {
+      for (let i = 0; i < receivers.length; i++) {
+        const rec = receivers[i];
+        const ratio = Math.min(1, rec.charge);
+        const activeFocus = rec.hitsThisFrame >= rec.requiredRays;
+
+        ctx.save();
+        ctx.translate(rec.x, rec.y);
+
+        // Glow aura when focused or locked
+        if (rec.locked || activeFocus) {
+          const glowR = rec.locked ? 48 : 40 + 6 * Math.sin(time * 8);
+          const g = ctx.createRadialGradient(0, 0, 6, 0, 0, glowR);
+          g.addColorStop(
+            0,
+            rec.locked ? 'rgba(255, 200, 72, 0.7)' : 'rgba(255, 224, 110, 0.55)'
+          );
+          g.addColorStop(1, 'rgba(255, 180, 40, 0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(0, 0, glowR, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Brass astrolabe base ring
+        ctx.fillStyle = '#231c17';
+        ctx.beginPath();
+        ctx.arc(0, 0, rec.coreRadius + 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = rec.locked ? '#f3cc65' : '#9c7c3e';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
+        // Progress charge arc
+        if (ratio > 0) {
+          ctx.beginPath();
+          ctx.arc(
+            0,
+            0,
+            rec.coreRadius + 6,
+            -Math.PI / 2,
+            -Math.PI / 2 + Math.PI * 2 * ratio
+          );
+          ctx.strokeStyle = rec.locked ? '#d94c38' : '#ffd55a';
+          ctx.lineWidth = 4.5;
+          ctx.lineCap = 'round';
+          ctx.stroke();
+        }
+
+        // Crystal solar core
+        const coreGrad = ctx.createRadialGradient(-4, -4, 2, 0, 0, rec.coreRadius);
+        if (rec.locked) {
+          coreGrad.addColorStop(0, '#fff9de');
+          coreGrad.addColorStop(0.55, '#f6b83c');
+          coreGrad.addColorStop(1, '#b83728');
+        } else if (activeFocus) {
+          coreGrad.addColorStop(0, '#ffffff');
+          coreGrad.addColorStop(0.6, '#ffd24c');
+          coreGrad.addColorStop(1, '#b8761d');
+        } else {
+          coreGrad.addColorStop(0, '#72654c');
+          coreGrad.addColorStop(1, '#312921');
+        }
+        ctx.fillStyle = coreGrad;
+        ctx.beginPath();
+        ctx.arc(0, 0, rec.coreRadius, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Ray pip counters (5 dots along outer ring)
+        for (let p = 0; p < 5; p++) {
+          const ang = -Math.PI / 2 + (p - 2) * 0.42;
+          const px = Math.cos(ang) * (rec.coreRadius + 16);
+          const py = Math.sin(ang) * (rec.coreRadius + 16);
+          ctx.beginPath();
+          ctx.arc(px, py, 3, 0, Math.PI * 2);
+          if (rec.locked || p < rec.hitsThisFrame) {
+            ctx.fillStyle = p < rec.requiredRays ? '#ffd34d' : '#fff5c0';
+          } else {
+            ctx.fillStyle = 'rgba(40, 32, 24, 0.55)';
+          }
+          ctx.fill();
+        }
+
+        // Receiver name label & percentage
+        ctx.fillStyle = '#2b2016';
+        ctx.font = 'bold 11px "Trebuchet MS", sans-serif';
+        ctx.textAlign = 'center';
+        const statusText = rec.locked
+          ? `${rec.name} ★ SEALED`
+          : `${rec.name} (${Math.round(ratio * 100)}%)`;
+        ctx.fillText(statusText, 0, rec.coreRadius + 30);
+
+        ctx.restore();
+      }
+    }
+
   }
 
   Catoptric.Renderer = StudioRenderer;
