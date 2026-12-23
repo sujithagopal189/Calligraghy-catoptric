@@ -485,6 +485,143 @@
       ctx.restore();
     }
 
+    drawRigs(ctx, state) {
+      const { rigs, selectedRigIndex, hoveredRigIndex, thermalT } = state;
+
+      for (let i = 0; i < rigs.length; i++) {
+        const rig = rigs[i];
+        const isSelected = i === selectedRigIndex;
+        const isHovered = i === hoveredRigIndex;
+        const f = getEffectiveFocalLength(rig, thermalT);
+        const H = rig.aperture;
+        const a = 1 / (4 * f);
+        const c = a * H * H * 0.5;
+
+        ctx.save();
+
+        // Selected rig's dynamic focal caustic indicator in world space
+        if (isSelected) {
+          const focal = getRigFocalPoint(rig, thermalT);
+          ctx.save();
+          ctx.strokeStyle =
+            thermalT >= 0 ? 'rgba(214, 120, 30, 0.35)' : 'rgba(42, 118, 156, 0.38)';
+          ctx.setLineDash([5, 5]);
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(rig.x, rig.y);
+          ctx.lineTo(focal.x, focal.y);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.beginPath();
+          ctx.arc(focal.x, focal.y, 11, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        ctx.translate(rig.x, rig.y);
+
+        // Gimbal ink-wash & brass turntable circle
+        ctx.beginPath();
+        ctx.arc(0, 0, H + 8, 0, Math.PI * 2);
+        ctx.fillStyle = isSelected
+          ? 'rgba(197, 155, 67, 0.14)'
+          : isHovered
+          ? 'rgba(197, 155, 67, 0.08)'
+          : 'rgba(40, 30, 20, 0.04)';
+        ctx.fill();
+        ctx.strokeStyle = isSelected
+          ? '#b83728'
+          : isHovered
+          ? '#c59b43'
+          : 'rgba(72, 54, 34, 0.25)';
+        ctx.lineWidth = isSelected ? 2.2 : 1.2;
+        ctx.stroke();
+
+        ctx.rotate(rig.angle);
+
+        // Sample parabola curve points
+        const steps = 24;
+        const pts = [];
+        for (let s = 0; s <= steps; s++) {
+          const y = -H + (s / steps) * (2 * H);
+          const x = a * y * y - c;
+          pts.push({ x, y });
+        }
+
+        // Ink-brush shadow behind casing
+        ctx.strokeStyle = 'rgba(20, 16, 12, 0.22)';
+        ctx.lineWidth = 14;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        for (let s = 0; s < pts.length; s++) {
+          if (s === 0) ctx.moveTo(pts[s].x - 5, pts[s].y + 3);
+          else ctx.lineTo(pts[s].x - 5, pts[s].y + 3);
+        }
+        ctx.stroke();
+
+        // Ebony ink-stroke rig backing
+        ctx.strokeStyle = rig.blotted ? '#0c0b0d' : '#241d18';
+        ctx.lineWidth = 11;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        for (let s = 0; s < pts.length; s++) {
+          if (s === 0) ctx.moveTo(pts[s].x - 3, pts[s].y);
+          else ctx.lineTo(pts[s].x - 3, pts[s].y);
+        }
+        ctx.stroke();
+
+        // Reflective parabolic gold/brass face
+        ctx.strokeStyle = rig.blotted
+          ? '#4b453e'
+          : rig.hitsThisFrame > 0
+          ? '#fff0a8'
+          : '#deb658';
+        ctx.lineWidth = 4.2;
+        ctx.beginPath();
+        for (let s = 0; s < pts.length; s++) {
+          if (s === 0) ctx.moveTo(pts[s].x, pts[s].y);
+          else ctx.lineTo(pts[s].x, pts[s].y);
+        }
+        ctx.stroke();
+
+        // Center pivot jewel & tilt handle knob
+        ctx.fillStyle = isSelected ? '#b83728' : '#7a5c28';
+        ctx.beginPath();
+        ctx.arc(-c - 4, 0, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Forward aim handle knob for intuitive mouse dragging
+        const handleX = H + 12;
+        ctx.strokeStyle = isSelected ? 'rgba(184, 55, 40, 0.65)' : 'rgba(122, 92, 40, 0.35)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(handleX, 0);
+        ctx.stroke();
+
+        ctx.fillStyle = isSelected ? '#b83728' : '#c59b43';
+        ctx.beginPath();
+        ctx.arc(handleX, 0, isSelected ? 6.5 : 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#fff5df';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        ctx.restore();
+
+        // Rig label badge
+        ctx.save();
+        ctx.fillStyle = isSelected ? '#9e2619' : '#3a2d20';
+        ctx.font = 'bold 11px "Trebuchet MS", sans-serif';
+        ctx.textAlign = 'center';
+        const deg = Math.round(((rig.angle * 180) / Math.PI) % 360);
+        const label = isSelected ? `${rig.name} [${deg}°]` : rig.name;
+        ctx.fillText(label, rig.x, rig.y + H + 22);
+        ctx.restore();
+      }
+    }
+
   }
 
   Catoptric.Renderer = StudioRenderer;
