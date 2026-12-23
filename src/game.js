@@ -344,5 +344,134 @@
       });
     }
 
+    update(dt) {
+      const s = this.state;
+
+      // Animate particles even during overlays
+      for (let i = s.particles.length - 1; i >= 0; i--) {
+        const p = s.particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt;
+        if (p.life <= 0) s.particles.splice(i, 1);
+      }
+
+      if (s.mode !== 'PLAYING' || s.showHelp) {
+        return;
+      }
+
+      s.time += dt;
+      s.elapsed += dt;
+
+      // Ambient thermal cycle oscillation between Contraction (-1) and Expansion (+1)
+      const omega = (Math.PI * 2) / s.level.thermalPeriod;
+      s.thermalT = Math.sin(s.time * omega);
+
+      // Keyboard rig tilting
+      const rig = s.rigs[s.selectedRigIndex];
+      if (rig) {
+        const fine = this.keys.has('shift');
+        const rate = fine ? 0.28 : 1.05;
+        let dir = 0;
+        if (this.keys.has('a') || this.keys.has('arrowleft') || this.keys.has('q')) dir -= 1;
+        if (this.keys.has('d') || this.keys.has('arrowright') || this.keys.has('e')) dir += 1;
+        if (dir !== 0) {
+          this.setRigAngle(rig, rig.angle + dir * rate * dt);
+        }
+      }
+
+      // Level 1 containment countdown before ink spills activate
+      if (s.containmentRemaining > 0) {
+        s.containmentRemaining = Math.max(0, s.containmentRemaining - dt);
+        if (s.containmentRemaining === 0) {
+          for (let i = 0; i < s.inkSpills.length; i++) {
+            s.inkSpills[i].active = true;
+            this.spawnParticles(s.inkSpills[i].x, s.inkSpills[i].y, '#19171e', 16, 90, 0.7);
+          }
+        }
+      }
+
+      // Move active blotting ink spills & check sprite collisions
+      updateInkSpills(s, dt);
+
+      // Trace parabolic sunbeams
+      s.traceResult = traceSunbeams(s);
+
+      // Spawn subtle sizzle sparks when sunbeams hit blotting ink spills
+      s.activeBeamBlocked = s.traceResult.inkImpacts.length > 0;
+      if (s.activeBeamBlocked) {
+        AudioEngine.playInkSizzle();
+        for (let i = 0; i < s.traceResult.inkImpacts.length; i++) {
+          if (Math.random() < 0.35) {
+            const imp = s.traceResult.inkImpacts[i];
+            this.spawnParticles(imp.x, imp.y, '#ff9d42', 1, 45, 0.35);
+          }
+        }
+      }
+
+      // Update solar receiver charging & seal locking
+      let lockedCount = 0;
+      for (let i = 0; i < s.receivers.length; i++) {
+        const rec = s.receivers[i];
+        if (rec.locked) {
+          lockedCount += 1;
+          continue;
+        }
+        if (rec.hitsThisFrame >= rec.requiredRays) {
+          const overdrive = rec.hitsThisFrame === 5 ? 1.35 : 1.0;
+          rec.charge = Math.min(1, rec.charge + rec.chargeSpeed * overdrive * dt);
+          if (Math.random() < 0.3) {
+            this.spawnParticles(rec.x, rec.y, '#ffe074', 1, 55, 0.45);
+          }
+          if (rec.charge >= 1) {
+            rec.locked = true;
+            lockedCount += 1;
+            AudioEngine.playReceiverLock(i);
+            this.spawnParticles(rec.x, rec.y, '#ffd24c', 22, 130, 0.8);
+            this.spawnParticles(rec.x, rec.y, '#d94c38', 10, 95, 0.7);
+          }
+        } else {
+          // Slight cooling decay when under-concentrated
+          rec.charge = Math.max(0, rec.charge - rec.decaySpeed * dt);
+        }
+      }
+
+      // Check WIN / LEVEL_CLEAR
+      if (lockedCount === s.receivers.length) {
+        if (s.currentLevelNum < Catoptric.Levels.count) {
+          s.mode = 'LEVEL_CLEAR';
+          AudioEngine.playWin();
+        } else {
+          s.mode = 'WIN';
+          AudioEngine.playWin();
+        }
+        return;
+      }
+
+      // Update scroll ink saturation when spills are active
+      if (s.containmentRemaining <= 0) {
+        const bleed = s.activeBeamBlocked ? s.level.saturationRateBlocked : 0;
+        s.inkSaturation = Math.min(1, s.inkSaturation + (s.level.saturationRateIdle + bleed) * dt);
+        if (s.inkSaturation >= 1) {
+          s.mode = 'LOSE';
+          AudioEngine.playLose();
+        }
+      }
+    }
+
+    loop(timestamp) {
+      if (!this.lastFrameTime) this.lastFrameTime = timestamp;
+      const dt = Math.min(0.05, Math.max(0.001, (timestamp - this.lastFrameTime) / 1000));
+      this.lastFrameTime = timestamp;
+
+      this.update(dt);
+      this.renderer.render(this.state);
+
+      requestAnimationFrame((ts) => this.loop(ts));
+    }
   }
+
+  window.addEventListener('DOMContentLoaded', () => {
+    Catoptric.game = new CatoptricGame();
+  });
 })(window);
